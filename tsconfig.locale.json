@@ -8,8 +8,7 @@
     "declaration": true,
     "declarationDir": "./locale",
     "moduleResolution": "node",
-    "types": ["node", "vite/client", "babel__core"],
-    "baseUrl": "./"
+    "types": ["node", "vite/client", "babel__core"]
   },
   "include": ["./src/locale"]
 }
