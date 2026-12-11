@@ -72,6 +72,9 @@ class QlQuill extends Quill {
 
     this.qlOptions = qlOptions;
     this.expandConfig(this.options, qlOptions);
+    if (qlOptions.formula) {
+      this.loadFormulaModule(qlOptions.formula);
+    }
 
     this.onEditorChange();
     this.registerFocusListener();
@@ -86,6 +89,18 @@ class QlQuill extends Quill {
     qlOptions: QlOptions,
   ): QlExpandedOptions {
     return applyModuleConfig(this, options, qlOptions);
+  }
+
+  loadFormulaModule(url: string) {
+    void import("./modules/formula")
+      .then(({ default: Formula }) => {
+        Quill.register("modules/formula", Formula, true);
+        this.options.modules.formula = { url };
+        this.theme.addModule("formula");
+      })
+      .catch(error => {
+        console.error("[ql-quill] failed to load the formula module", error);
+      });
   }
 
   onEditorChange() {

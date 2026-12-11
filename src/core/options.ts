@@ -59,9 +59,6 @@ export function createDefaultConfig(
       modules: {
         toolbar: { container: qlOptions.toolbar },
         uploader: qlOptions.image || {},
-        formula: {
-          url: qlOptions.formula || "",
-        },
         locale: qlOptions.locale || {},
         dialog: {},
       },

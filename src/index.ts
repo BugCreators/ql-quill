@@ -7,7 +7,6 @@ import PasteFromWord from "./modules/pasteFromWord";
 import WordCount from "./modules/wordCount";
 import Import from "./modules/import";
 import Question from "./modules/question";
-import Formula from "./modules/formula";
 import Table from "./modules/table";
 import SnowTheme from "./themes/snow";
 
@@ -23,7 +22,6 @@ QlQuill.register(
     "modules/wordCount": WordCount,
     "modules/question": Question,
     "modules/import": Import,
-    "modules/formula": Formula,
 
     "themes/snow": SnowTheme,
   },
