@@ -34,6 +34,8 @@ QlQuill.register(
 
 export { default as Quill } from "quill";
 export { default as QlQuill } from "./quill";
+export { BlotDrag } from "./modules/blotDrag";
+export type { BlotDragOptions } from "./modules/blotDrag";
 export * from "./types";
 
 export default QlQuill;
