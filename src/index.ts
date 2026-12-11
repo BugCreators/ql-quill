@@ -1,7 +1,6 @@
 import QlQuill from "./quill";
 
 import Dialog from "./modules/dialog";
-import BlotFormatter from "./modules/blotFormatter";
 import Locale from "./modules/locale";
 import ImageUploader from "./modules/imageUploader";
 import PasteFromWord from "./modules/pasteFromWord";
@@ -19,7 +18,6 @@ QlQuill.register(
     "modules/better-table": Table,
     "modules/dialog": Dialog,
     "modules/uploader": ImageUploader,
-    "modules/blotFormatter": BlotFormatter,
     "modules/locale": Locale,
     "modules/pasteFromWord": PasteFromWord,
     "modules/wordCount": WordCount,

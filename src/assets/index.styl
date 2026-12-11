@@ -38,6 +38,14 @@ font-size = 14px
     cursor default
     user-select none
 
+    // &[data-latex]
+    //   border-radius 2px
+    //   cursor pointer
+    //   transition box-shadow .15s ease
+
+    //   &:hover
+    //     box-shadow 0 0 0 2px rgba(56, 195, 161, .22)
+
 point
   text-emphasis-color black
   text-emphasis-style circle
@@ -51,18 +59,81 @@ sub-option
   padding 0 5px
   white-space nowrap
 
-.blot-formatter__wrapper
-  pointer-events none
+.ql-image-resize-overlay
   position absolute
-  top 0
-  left 0
-  right 0
-  bottom 0
+  z-index 2
   overflow hidden
-  z-index 1
-
-.blot-formatter__overlay 
   pointer-events none
 
-.blot-formatter__resize-handle 
+  &[hidden]
+    display none
+
+.ql-image-resize-frame
+  position absolute
+  box-sizing border-box
+  border 1px solid color-theme
+  border-radius 3px
+  pointer-events none
+
+.ql-editor .ql-image-moving
+  opacity .4
+
+.ql-image-resize-tip
+  position absolute
+  padding 2px 6px
+  border-radius 3px
+  background color-theme
+  color #fff
+  font-size 12px
+  line-height 18px
+  white-space nowrap
+  pointer-events none
+  box-shadow 0 1px 3px rgba(0, 0, 0, .18)
+
+.ql-image-resize-handle
+  position absolute
+  width 12px
+  height 12px
+  padding 0
+  border-radius 50%
+  border none
+  background transparent
+  transform translate(-50%, -50%)
   pointer-events auto
+  touch-action none
+
+  &[data-direction="top-left"]
+    left 0
+    cursor nwse-resize
+
+  &[data-direction="top-right"]
+    left 100%
+    cursor nesw-resize
+
+  &[data-direction="bottom-right"]
+    left 100%
+    cursor nwse-resize
+
+  &[data-direction="top-left"]
+  &[data-direction="top-right"]
+    top 0
+
+  &[data-direction="bottom-right"]
+  &[data-direction="bottom-left"]
+    top 100%
+
+  &[data-direction="bottom-left"]
+    left 0
+    cursor nesw-resize
+
+  .ql-image-resize-handle__visual
+    position absolute
+    top 50%
+    left 50%
+    width 8px
+    height 8px
+    border-radius 3px
+    background color-theme
+    box-shadow 0 1px 3px rgba(0, 0, 0, .18)
+    pointer-events none
+    transform translate(-50%, -50%)

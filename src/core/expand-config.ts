@@ -1,7 +1,6 @@
 import type Toolbar from "quill/modules/toolbar";
 
 import type { QlExpandedOptions, QlOptions } from "../types";
-import { createBlotFormatterOptions } from "../modules/blotFormatter";
 import { TABLE_KEYBOARD_BINDINGS, TABLE_MODULE_OPTIONS } from "../modules/table";
 import type WordCount from "../modules/wordCount";
 
@@ -24,12 +23,12 @@ export function applyModuleConfig(
 
   if (!options.modules) options.modules = {};
 
-  // 添加图片缩放模块以及公式再编辑模块
-  if (imageResize || formula) {
-    options.modules.blotFormatter2 = createBlotFormatterOptions(imageResize);
-
-    quill.theme.addModule("blotFormatter2");
-  }
+  // 图片移动始终可用，悬停缩放和内置公式编辑按选项启用
+  options.modules.imageInteraction = {
+    allowResizing: !!imageResize,
+    allowFormulaEdit: !!formula,
+  };
+  quill.theme.addModule("imageInteraction");
 
   const toolbar = quill.getModule("toolbar");
   const container = toolbar.container;

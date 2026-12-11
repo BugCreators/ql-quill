@@ -62,7 +62,6 @@
     "@arethetypeswrong/cli": "^0.18.5",
     "@babel/core": "^7.29.13",
     "@babel/preset-env": "^7.29.14",
-    "@enzedonline/quill-blot-formatter2": "^3.2.0",
     "@rollup/plugin-babel": "^7.1.0",
     "@types/babel__core": "^7.20.5",
     "@types/extend": "^3.0.4",

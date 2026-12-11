@@ -23,7 +23,7 @@ import type ImageUploader from "./modules/imageUploader";
 import type Locale from "./modules/locale";
 import type WordCount from "./modules/wordCount";
 
-import BlotFormatter from "./modules/blotFormatter";
+import ImageInteraction from "./modules/imageInteraction";
 import ImageBlot from "./blots/image";
 
 import cleanIcon from "@icons/clean.svg?raw";
@@ -35,7 +35,7 @@ const Icons = Quill.import("ui/icons") as typeof IconType;
 Object.assign(Icons, { clean: cleanIcon, import: importIcon });
 
 Quill.register(ImageBlot, true);
-Quill.register("modules/blotFormatter2", BlotFormatter);
+Quill.register("modules/imageInteraction", ImageInteraction);
 
 interface QlQuill {
   getModule(name: "dialog"): Dialog;
