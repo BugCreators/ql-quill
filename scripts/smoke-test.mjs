@@ -48,7 +48,7 @@ async function startServer() {
 
 async function testDemo(page, base) {
   console.log("\n[1] 源码 demo 页 /demo/index.html");
-  await page.goto(`${base}/demo/index.html`, { waitUntil: "networkidle" });
+  await page.goto(`${base}/demo/index.html`, { waitUntil: "domcontentloaded" });
 
   await page.waitForSelector(".ql-editor", { timeout: 15000 });
   check("编辑器渲染出 .ql-editor", true);
@@ -116,7 +116,7 @@ async function testDist(page, base) {
   writeFileSync(join(outDir, "dist.html"), html);
 
   // 用 vite 的 /@fs 访问 smoke-output 下的页面
-  await page.goto(`${base}/smoke-output/dist.html`, { waitUntil: "networkidle" });
+  await page.goto(`${base}/smoke-output/dist.html`, { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".ql-editor", { timeout: 15000 });
 
   check("ES 产物可实例化", true);
