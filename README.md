@@ -41,7 +41,7 @@ editor.setContents("<p>Hello</p>");
 console.log(editor.getHTML());
 ```
 
-入口 `ql-quill` 注册了全部模块与主题（体积换易用性），下文所有功能开箱可用。
+入口 `ql-quill` 注册常用模块与主题。内置公式编辑器只在配置 `formula` 地址时按需加载，未配置时可由宿主应用完全接管公式交互。
 
 ## 国际化
 
@@ -144,8 +144,28 @@ demo/                     # 调试页面与静态资源
 
 | 选项 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `imageResize` | `boolean` | `false` | 图片可拖拽缩放 |
+| `imageResize` | `boolean` | `false` | 悬停图片后显示四角控制点，可保持宽高比例缩放 |
 | `image` | `() => void \| object` | — | 传函数则接管工具栏图片按钮；传对象见下 |
+
+图片可直接拖拽到编辑器内容区的其他位置。悬停缩放控件由 `imageResize` 控制。
+
+### 复用 Embed 拖拽
+
+`BlotDrag` 可用于图片、公式等 Quill embed 的拖动排序，负责拖动预览、落点换算和 Delta 更新。宿主仍可独立处理悬停样式、点击编辑与缩放。
+
+```js
+import { BlotDrag } from "ql-quill";
+
+const formulaDrag = new BlotDrag(editor, {
+  selector: "span.ql-formula",
+  draggingClass: "ql-formula-moving",
+  canDrag: (_element, operation) => Boolean(operation.insert?.formula),
+  onStart: hideFormulaTip,
+});
+
+const detachFormulaDrag = formulaDrag.attach(editor.root);
+// 编辑器卸载时调用 detachFormulaDrag()
+```
 
 `image` 传对象时：
 
@@ -160,7 +180,7 @@ demo/                     # 调试页面与静态资源
 
 | 选项 | 类型 | 说明 |
 | --- | --- | --- |
-| `formula` | `string` | KityFormula 弹窗页地址，工具栏需有 `"formula"` 按钮 |
+| `formula` | `string` | KityFormula 弹窗页地址，配置后按需加载内置编辑器，工具栏需有 `"formula"` 按钮，公式图片可单击重新编辑 |
 | `pasteFromWord` | `boolean` | 从 Word 粘贴保留格式 |
 | `import` | `boolean` | 开启「插入重点」，**建议直接写进 `toolbar`** |
 | `option` | `boolean` | 开启「插入小题」，**建议直接写进 `toolbar`** |
