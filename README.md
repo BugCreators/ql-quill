@@ -1,313 +1,252 @@
 # ql-quill
 
-[![CI](https://github.com/BugCreators/ql-quill/actions/workflows/ci.yml/badge.svg)](https://github.com/BugCreators/ql-quill/actions/workflows/ci.yml)
+[![CI](https://github.com/BugCreators/ql-quill/actions/workflows/ci.yml/badge.svg)](https://github.com/BugCreators/ql-quill/actions/workflows/ci.yml) [![npm version](https://img.shields.io/npm/v/ql-quill)](https://www.npmjs.com/package/ql-quill) [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-关于 Quill.js 一些公共配置的封装、支持使用 KityFormula 公式插件，供内部使用
+`ql-quill` 是基于 [Quill 2](https://quilljs.com/) 的富文本编辑器扩展，提供常用工具栏、图片处理、字数限制、表格、国际化和公式编辑器接入能力。
+
+## 目录
+
+- [功能](#功能)
+- [兼容性](#兼容性)
+- [安装](#安装)
+- [快速开始](#快速开始)
+- [配置](#配置)
+- [实例 API](#实例-api)
+- [示例](#示例)
+- [开发](#开发)
+- [许可证](#许可证)
+
+## 功能
+
+- 复用 Quill API 与 Delta 数据格式，额外提供便捷的 HTML、图片和选区 API
+- 提供表格、颜色选择器、字号与字体白名单、题目占位符和重点标记
+- 支持图片上传、粘贴过滤、悬停缩放和编辑器内拖动
+- 按配置按需加载公式编辑模块，并提供可复用的 Embed 拖拽类 `BlotDrag`
+- 支持简体中文、繁体中文、英文及自定义语言包
+- 提供 TypeScript 声明
+
+## 兼容性
+
+- `quill` `^2.0.0`，作为 peer dependency 由使用方安装
+- 使用方 Node.js 版本要求为 `>=16`
+- 本仓库开发和构建要求 Node.js `^20.19.0` 或 `>=22.12.0`
 
 ## 安装
 
 ```bash
-npm i ql-quill quill
+npm install ql-quill quill
 ```
 
-`quill` 是 `peerDependencies`：需要宿主项目自己安装，避免出现两份 quill、两套 `Quill.import` 注册表。
-
-`engines.node` 声明为 `>=16`，指**安装并使用本包**的环境（含打包链）；本仓库自己开发、构建、跑校验需要 Node `^20.19` 或 `>=22.12`（`devEngines` 已声明，`vite`、`@arethetypeswrong/cli`、`playwright` 都要求 20+）。
-
-### 引入样式
-
-样式没有内联进 JS，必须单独引入一次：
-
-```js
-import "ql-quill/dist/ql-quill.snow.css";
-```
-
-这份 CSS 已经打包了 `quill.snow.css`、`quill-better-table` 与颜色选择器的样式，**不用再引 quill 自己的样式**。走 `<script>` 引入的页面记得同时加载同目录的 `.css`。
+`quill` 是 peer dependency，需要由宿主项目安装。确保应用与 `ql-quill` 共享同一 Quill 实例和注册表。
 
 ## 快速开始
+
+在页面中准备编辑器容器，然后引入编辑器和样式：
+
+```html
+<div id="editor"></div>
+```
 
 ```js
 import QlQuill from "ql-quill";
 import "ql-quill/dist/ql-quill.snow.css";
 
 const editor = new QlQuill("#editor", {
-  placeholder: "请输入内容…",
-  limit: 1000,
-  onLimit: () => console.warn("已达字数上限"),
-  onChange: html => console.log(html),
+  placeholder: "请输入内容",
+  toolbar: ["bold", "italic", "underline", "table", "image"],
+  value: "<p>开始编辑</p>",
+  onChange(html, delta) {
+    console.log(html, delta);
+  },
 });
 
-editor.setContents("<p>Hello</p>");
+editor.setContents("<p>通过 API 更新内容</p>");
 console.log(editor.getHTML());
 ```
 
-入口 `ql-quill` 注册常用模块与主题。内置公式编辑器只在配置 `formula` 地址时按需加载，未配置时可由宿主应用完全接管公式交互。
+`ql-quill/dist/ql-quill.snow.css` 包含 Quill Snow、表格和颜色选择器样式。每个页面只需引入一次，无需再单独引入 Quill 样式。通过 `<script>` 加载 UMD 产物时，也需要加载对应的 CSS 文件。
 
-## 国际化
+## 配置
+
+构造函数接受标准 Quill 配置以及下表中的扩展选项。未扩展的 Quill 配置会传给 Quill。
+
+| 选项 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `toolbar` | `ToolbarConfig` | 内置工具栏 | 配置工具栏按钮数组；已有 DOM 工具栏通过 Quill 的 `modules.toolbar.container` 挂载 |
+| `placeholder` | `string` | Quill 默认值 | 编辑器为空时显示的占位文本 |
+| `value` | `string \| Delta` | — | 初始内容。字符串按 HTML 解析 |
+| `locale` | `string` | `zh_cn` | 初始语言。切换其他语言前需先加载对应语言包 |
+| `limit` | `number` | — | 字数上限。启用后显示计数器，长度按 Quill 规则计算 |
+| `onChange` | `(html, delta) => void` | — | 内容变化回调，参数为当前 HTML 和本次变化 Delta |
+| `onLimit` | `() => void` | — | 内容超过上限时触发 |
+| `onFocus` | `() => void` | — | 焦点进入编辑器或工具栏时触发 |
+| `onBlur` | `() => void` | — | 焦点离开编辑器和工具栏时触发 |
+| `image` | `ImageOptions` | — | 图片按钮与上传配置，见[图片处理](#图片处理) |
+| `imageResize` | `boolean` | `false` | 悬停图片时显示缩放控制点 |
+| `formula` | `string` | — | 公式编辑器 iframe 页面地址，见[公式编辑](#公式编辑) |
+| `pasteFromWord` | `boolean` | `false` | 启用 Word 内容粘贴处理 |
+| `import` | `boolean` | `false` | 启用重点标记按钮 |
+| `question` | `boolean` | `false` | 启用小题占位符按钮 |
+| `option` | `boolean` | `false` | 启用选项占位符按钮 |
+
+`limit` 按 `getLength() - 1` 计算，换行符不计入，图片等 Embed 各计一个单位。超过上限时调用 `onLimit` 并从末尾截断，超限的这次变化不会调用 `onChange`。中文输入法合成期间暂缓截断。
+
+### 工具栏
+
+未传 `toolbar` 时使用加粗、斜体、下划线、上下标、清除格式、表格和图片按钮。数组配置支持 Quill 工具栏按钮，并提供以下扩展：
+
+- `font` 和 `size` 会生成带白名单的下拉菜单
+- `color` 会挂载内置颜色选择器
+- `table` 使用 `quill-better-table`
+- `formula`、`import`、`question` 和 `option` 对应扩展模块
+
+启用 `formula`、`import`、`question` 或 `option` 选项后，使用工具栏数组时对应按钮会自动追加。使用已有 DOM 工具栏时，通过 Quill 原生配置指定选择器，并在 DOM 中添加相应的 `.ql-formula`、`.ql-import`、`.ql-question` 或 `.ql-option` 按钮。
+
+### 图片处理
+
+`image` 可以是自定义按钮回调，也可以是配置对象。配置对象支持以下字段：
+
+| 字段 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `mimetypes` | `string[]` | `["image/png", "image/jpeg"]` | 图片类型白名单，同时应用于文件选择框和图片过滤 |
+| `action` | `(file, resolve, reject) => void` | — | 自定义上传。成功时调用 `resolve(url)`，失败时调用 `reject()` |
+| `base64AutoUpload` | `boolean` | `false` | 粘贴 base64 或 blob 图片时通过 `action` 自动上传 |
+| `clipboard` | `(node, delta) => Delta` | — | 转换剪贴板中的图片节点或 Delta |
+
+`mimetypes` 整体替换默认值。例如传入 `["image/gif"]` 后只接受 GIF。未提供 `action` 时，base64 图片直接插入，其他选中的图片会读取为 data URL。启用 `base64AutoUpload` 时请同时提供 `action`。
+
+上传示例：
 
 ```js
-import QlQuill from "ql-quill";
-import zhTw from "ql-quill/locale/zh_tw";
-import enUs from "ql-quill/locale/en_us";
+const editor = new QlQuill("#editor", {
+  toolbar: ["bold", "image"],
+  image: {
+    mimetypes: ["image/png", "image/jpeg"],
+    action(file, resolve, reject) {
+      const body = new FormData();
+      body.append("file", file, file.name);
 
-const qlQuilllocale = QlQuill.import("modules/locale");
-
-// 打印当前语言环境
-qlQuilllocale.locale(); // zh_cn
-
-// 切换繁体
-qlQuilllocale.locale(zhTw);
-
-// 切换英文
-qlQuilllocale.locale(enUs);
-
-// 创建并切换新的语言
-qlQuilllocale.locale("custom", { ... });
+      // 替换为项目实际的上传请求
+      upload(body)
+        .then((result) => resolve(result.url))
+        .catch(() => reject());
+    },
+  },
+});
 ```
 
-语言包在 `import` 时就注册进全局语言表（副作用），之后可以用语言名切换。语言状态是**模块级全局**的，切换会影响同一页面上的所有实例。
+配置 `imageResize: true` 后，悬停图片会显示四角控制点，拖动控制点可等比例缩放。图片可直接拖到编辑器内容区的其他位置。
 
-## [配置示例](https://github.com/BugCreators/ql-quill/blob/master/demo/index.html)
+### 公式编辑
 
-本地调试：
+配置 `formula` 后，ql-quill 会按需加载公式编辑模块，并为数组工具栏追加公式按钮。公式编辑页面由宿主应用提供，需与编辑器同源，并通过 `window.parent.kfe` 暴露以下命令：
 
-```bash
-npm install
-npm run dev       # 打开 http://localhost:8080/demo/index.html
-npm run build     # 构建 dist/ 与 locale/
-npm run typecheck
-npm run verify    # 包体检：锁文件来源 + pack 内容断言 + publint + attw + 体积预算
-npm run smoke     # Playwright 冒烟测试：demo 页 + dist 产物，截图在 smoke-output/
-```
+- `execCommand("get.source")` 返回 LaTeX 源码
+- `execCommand("get.image.data", callback)` 通过回调返回 `{ img }`，其中 `img` 为图片 data URL
 
-> `npm run smoke` 首次需执行 `npx playwright install chromium` 下载浏览器内核。
-> `npm run verify` 依赖构建产物，需先跑 `npm run build`；`--skip-lint` 可跳过需要联网的 publint / attw。
-
-## 发布
-
-正式发版走 GitHub Actions 的 **Release** 工作流（手动触发），鉴权用 npm Trusted Publishing（OIDC），仓库里不保存任何 npm 密钥：
-
-1. 把本次改动写进 `CHANGELOG.md` 的 `## Unreleased` 段落（该段落为空时发布会直接失败）
-2. Actions → Release → Run workflow，选 `patch` / `minor` / `major`
-3. 工作流依次执行：升版本并同步 `package-lock.json` → `typecheck` → `build` → `verify` → 提交 `chore(release): vX.Y.Z` 并打 tag 推回 main → `npm publish --provenance`
-
-npm 侧需预先绑定 Trusted Publisher：Organization `BugCreators`、Repository `ql-quill`、Workflow filename `release.yml`、Environment 留空。
-
-发布失败（多为 OIDC 绑定字段写错）时**不要重跑整条流程**——tag 已推、`Unreleased` 已空，重跑会卡在升版本那步。改用 `resume_tag` 填已存在的 tag（如 `v2.1.0`）重跑：跳过升版本与打 tag，只重建并发布这个版本。`npm run release:prepare -- minor --dry-run` 可在本地预演版本号与 CHANGELOG 改写结果，不写文件。
-
-本地手动发布仍可直接 `npm publish`（`prepublishOnly` 会跑 `typecheck → build → verify`），但版本号与 tag 需自己维护。
-
-## 目录结构
-
-```
-src/
-├─ index.ts          # 入口：注册全部模块与主题，导出 QlQuill
-├─ quill.ts          # QlQuill 类本体（不反向依赖模块，避免循环引用）
-├─ types.ts          # 对外类型
-├─ globals.d.ts      # window.kfe 等全局声明
-├─ core/             # 与具体功能无关的核心：Quill 注册表代理、选项解析、模块补全
-├─ modules/          # 模块：对话框、图片上传、字数、表格、公式、粘贴、小题…
-├─ blots/            # 自定义 blot
-├─ themes/           # snow 主题（工具栏展开、颜色选择器挂载）
-├─ ui/               # 颜色选择器
-├─ locale/           # 语言包源码，构建后输出到根目录 locale/
-├─ worker/           # RTF 解析 worker
-├─ assets/           # stylus 样式、图标与图片
-└─ vendor/           # 第三方内置代码（颜色选择器）
-
-scripts/build-locale.mjs   # 语言包构建脚本
-scripts/release-prepare.mjs # 发版：升版本 + 把 Unreleased 段落固化为版本条目
-scripts/smoke-test.mjs     # Playwright 冒烟测试
-scripts/verify-package.mjs # 包体检（锁文件来源 / pack 内容 / publint / attw / 体积）
-demo/                     # 调试页面与静态资源
-```
-
-## Options
-
-选项都放在构造函数第二个参数里。下表中没有的（`theme`、`modules`、`bounds` 等 Quill 原生配置）会原样透传给 Quill，见 [Quill 文档](https://quilljs.com/docs/configuration)。
-
-### 基础
-
-| 选项 | 类型 | 默认值 | 说明 |
-| --- | --- | --- | --- |
-| `toolbar` | `ToolbarConfig` | 见下文 | 工具栏配置，选择器字符串或按钮数组 |
-| `placeholder` | `string` | `""` | 内容为空时的占位文案 |
-| `value` | `string \| Delta` | — | 初始内容，字符串按 HTML 解析 |
-| `locale` | `string \| Locale` | `"zh_cn"` | 默认语言，非默认语言需先 import 语言包 |
-| `limit` | `number` | — | 字数上限，设置后右下角出现计数 |
-| `onChange` | `(html: string, delta: Delta) => void` | — | 内容变化时触发，传出 HTML 与 Delta |
-| `onLimit` | `() => void` | — | 内容超出字数上限时触发 |
-| `onFocus` | `() => void` | — | 焦点进入编辑器或工具栏时触发 |
-| `onBlur` | `() => void` | — | 焦点离开编辑器与工具栏时触发 |
-
-### 图片
-
-| 选项 | 类型 | 默认值 | 说明 |
-| --- | --- | --- | --- |
-| `imageResize` | `boolean` | `false` | 悬停图片后显示四角控制点，可保持宽高比例缩放 |
-| `image` | `() => void \| object` | — | 传函数则接管工具栏图片按钮；传对象见下 |
-
-图片可直接拖拽到编辑器内容区的其他位置。悬停缩放控件由 `imageResize` 控制。
+点击带有 `data-latex` 属性的公式图片可重新打开编辑器。未配置 `formula` 时，公式交互由宿主应用自行接管。demo 使用的 iframe 页面和静态产物可参考 [公式编辑器 demo 资源](https://github.com/BugCreators/ql-quill/tree/main/demo/static/kityformula-plugin)。
 
 ### 复用 Embed 拖拽
 
-`BlotDrag` 可用于图片、公式等 Quill embed 的拖动排序，负责拖动预览、落点换算和 Delta 更新。宿主仍可独立处理悬停样式、点击编辑与缩放。
+`BlotDrag` 可为公式等 Quill Embed 提供拖动排序。图片拖动已由编辑器内置启用，宿主可将该类用于其他 Embed：
 
 ```js
 import { BlotDrag } from "ql-quill";
 
 const formulaDrag = new BlotDrag(editor, {
   selector: "span.ql-formula",
-  draggingClass: "ql-formula-moving",
   canDrag: (_element, operation) => Boolean(operation.insert?.formula),
-  onStart: hideFormulaTip,
 });
 
-const detachFormulaDrag = formulaDrag.attach(editor.root);
-// 编辑器卸载时调用 detachFormulaDrag()
+const detach = formulaDrag.attach(editor.root);
+
+// 宿主销毁编辑器时解除监听
+// detach();
 ```
-
-`image` 传对象时：
-
-| 选项 | 类型 | 默认值 | 说明 |
-| --- | --- | --- | --- |
-| `mimetypes` | `string[]` | `["image/png", "image/jpeg"]` | 接收的图片类型，**整体替换**默认值；同时决定文件选择框的 `accept` 与拖拽/选择后的过滤 |
-| `base64AutoUpload` | `boolean` | `false` | 粘贴 base64 / blob 图片时自动走上传，先插占位再替换 src |
-| `clipboard` | `(node: HTMLElement, delta: Delta) => Delta` | — | 遍历粘贴内容里的图片节点，可改写 Delta |
-| `action` | `(file, resolve, reject) => void` | — | 真正的上传逻辑，见下 |
-
-### 功能模块
-
-| 选项 | 类型 | 说明 |
-| --- | --- | --- |
-| `formula` | `string` | KityFormula 弹窗页地址，配置后按需加载内置编辑器，工具栏需有 `"formula"` 按钮，公式图片可单击重新编辑 |
-| `pasteFromWord` | `boolean` | 从 Word 粘贴保留格式 |
-| `import` | `boolean` | 开启「插入重点」，**建议直接写进 `toolbar`** |
-| `option` | `boolean` | 开启「插入小题」，**建议直接写进 `toolbar`** |
-| `question` | `boolean` | 开启「小题」，**建议直接写进 `toolbar`** |
-
-### 详细说明
-
-#### `toolbar`
-
-不传时用内置默认工具栏：
-
-```js
-["bold", "italic", "underline", { script: "sub" }, { script: "super" }, "clean", "table", "image"]
-```
-
-传数组时，几个按钮名有特殊行为：
-
-- `"font"` / `"size"` —— 展开成白名单下拉（`14px` 与 `Arial` 不在列表里，但仍作为合法格式接受）
-- `"color"` —— 挂载自定义颜色选择器
-- `"table"` —— 用 better-table 替换 Quill 原生表格
-- `"image"` —— 图片按钮，点击走上传流程（`image` 传函数时改由该函数接管）
-- `"formula"` —— 打开公式弹窗（需配 `formula` 选项）
-- `"import"` / `"question"` / `"option"` —— 挂载对应模块，且如果只开了选项没写进数组，会自动追加到末尾
-
-传选择器字符串（指向页面里已有的工具栏 DOM）时不做上面任何展开：按钮行为由 DOM 上的 class 决定，自定义模块也按 class 挂载（`.ql-table` / `.ql-question` / `.ql-option` / `.ql-import` / `.ql-color`）。
-
-#### `limit` 与 `onChange`
-
-设置了 `limit` 之后，字数统计接管内容变化回调，两者行为不同：
-
-- 未超限：触发 `onChange`
-- 超限：触发 `onLimit`，并把多出的内容从末尾截掉，**不触发 `onChange`**（中文输入法合成期间先不截断，等合成结束再处理）
-
-没设 `limit` 时，每次内容变化都会触发 `onChange`。
-
-#### `image.action`
-
-```js
-image: {
-  action(file, resolve, reject) {
-    const form = new FormData();
-    form.append("file", file, file.name);
-
-    upload(form)
-      .then(res => resolve(res.url, { width: 200 })) // 第二个参数可选，附加属性到 img 上
-      .catch(reject);
-  },
-}
-```
-
-- 必须调用 `resolve(url)`，否则图片不会插入（内部在等这个 Promise）
-- 粘贴进来的 base64 / blob 图片会先转成 `File` 再交给 `action`
-- 不配 `action` 时：base64 直接插入，其它文件读成 dataURL 插入，不会发起上传
-
-`mimetypes` 是整体替换默认值，不是追加：传 `["image/gif"]` 就只接受 gif。
 
 ## 实例 API
 
-`QlQuill` 继承 `Quill`，下面只列**新增或改写**的成员；其余 Quill 原生 API（`getContents`、`getText`、`getLength`、`on`、`getModule`…）行为不变，见 [Quill 文档](https://quilljs.com/docs/api/)。
+`QlQuill` 继承 Quill。未列出的成员沿用 [Quill API](https://quilljs.com/docs/api/)。
 
-| 成员 | 说明 |
+| 方法或成员 | 说明 |
 | --- | --- |
-| `locale(preset?, object?)` | 读取当前语言，或切换语言 |
-| `setContents(value)` | 设置内容，返回值语义随入参类型不同 |
-| `getHTML()` | 取内容 HTML 字符串 |
-| `insertImage(src, latex?, attributes?)` | 在光标处插入图片 |
-| `setEditorSelection(range?)` | 设置选区（按长度裁剪），并记录为「操作前选区」 |
-| `qlOptions` | 构造时摘出的自定义选项 |
+| `setContents(value)` | 设置 HTML 字符串、Delta 或 `Op[]` |
+| `getHTML()` | 返回编辑器内容 HTML |
+| `insertImage(src, latex?, attributes?)` | 在当前选区插入图片 |
+| `locale(preset?, translations?)` | 读取或切换当前语言 |
+| `setEditorSelection(range?)` | 设置选区并记录后续内容更新要恢复的选区 |
+| `qlOptions` | 构造时传入的 ql-quill 扩展选项 |
 
-### locale
+二次封装可以使用 `QlQuill.CUSTOM_TOOLS` 和 `QlQuill.CUSTOM_OPTIONS` 获取扩展工具及配置选项名。
 
-```js
-editor.locale();                                        // "zh_cn" —— 不传参读当前语言
-editor.locale("en_us");                                 // 切到已注册的语言
-editor.locale(zhTw);                                    // 直接传语言包对象（import 时已注册）
-editor.locale("custom", { 取消: "Cancel", 确定: "OK" }); // 注册并切换
-```
-
-不传参返回当前语言名，传参时返回 `undefined`。语言状态是模块级全局的，切换会影响同页所有实例。
-
-### setContents
+### 内容与选区
 
 ```js
-editor.setContents("<p>hello</p>"); // HTML 字符串
-editor.setContents(delta);          // Delta
-editor.setContents(delta.ops);      // Op[]
-```
+editor.setContents("<p>Hello</p>");
+editor.setContents(delta);
+editor.setContents(delta.ops);
 
-- 传字符串时走 `clipboard.dangerouslyPasteHTML`，**剪贴板 matcher 同样生效** —— `pasteFromWord`、`image.base64AutoUpload` 对粘贴内容的处理会作用在这条路径上；传 `Delta` / `Op[]` 走 Quill 原生路径，不经过 matcher
-- **返回值语义随入参类型不同**：字符串分支返回设置后的完整内容 `Delta`，`Delta` / `Op[]` 分支返回本次变更的 `Delta`（Quill 原生行为）。要拿内容请统一用 `getContents()`
-- 会触发 `onChange`；设置了 `limit` 时改由字数模块接管，写入内容超过上限会被截断并触发 `onLimit`
-- 设置后恢复操作前的选区，超出新内容长度的部分自动裁剪
-- 传空字符串清空内容，`ql-blank` 占位态一并恢复
+editor.insertImage("/images/formula.png", "\\frac{1}{2}", {
+  width: 80,
+  height: 32,
+});
 
-### getHTML
-
-```js
-editor.getHTML(); // "<p>hello</p>"
-```
-
-等价于 `editor.root.innerHTML`，只给 HTML；要结构化内容用 `getContents()`。
-
-### insertImage
-
-```js
-editor.insertImage(url);
-editor.insertImage(url, "\\frac{1}{2}");                // 第二个参数写进 data-latex
-editor.insertImage(url, "", { width: 20, height: 30 }); // 第三个参数作为 img 属性
-```
-
-- 在当前光标处插入，选区里的内容会被替换，插入后光标停在图片之后
-- 编辑器还没聚焦也能用（内部先取一次选区）
-- `latex` 写进 `data-latex`（公式图再编辑时读回），不传就不写这个属性
-- `attributes` 直接作为 `img` 的 HTML 属性（`width` / `height` 是属性，不是 `style`）
-
-### setEditorSelection
-
-```js
 editor.setEditorSelection({ index: 0, length: 5 });
 ```
 
-按当前内容长度裁剪后设置选区，并记录为「操作前选区」—— `setContents` 之后恢复的就是它。不传或传 `null` 只清掉记录，不动光标。
+字符串形式的 `setContents` 通过剪贴板 HTML 导入，因此会执行剪贴板 matcher。传入 Delta 或 `Op[]` 时使用 Quill 原生实现，不经过 matcher。字符串形式返回设置后的完整 Delta，Delta 和 `Op[]` 形式返回本次变更 Delta。需要读取最终内容时使用 `getContents()`。
 
-### qlOptions
+`insertImage` 将 `latex` 写入图片的 `data-latex` 属性。`attributes` 会作为图片 HTML 属性写入，例如 `width` 和 `height`。
 
-构造时从入参里摘出的自定义选项（`toolbar`、`limit`、`image`、`onChange` 等），未传的键值为 `undefined`。它是运行时回调的取值来源（`onChange`、`onFocus` 等从这里读），但构造时已生效的配置（`toolbar`、`image`、`limit`）改它不会重新应用。
+### 国际化
 
-### 静态成员
+简体中文为默认语言。使用内置语言包前先导入对应入口：
 
-`QlQuill.CUSTOM_TOOLS` 是由 toolbar 决定的自定义按钮名，`QlQuill.CUSTOM_OPTIONS` 是需要从 Quill options 中摘出的键，二次封装时可用来对齐选项处理逻辑。
+```js
+import enUs from "ql-quill/locale/en_us";
+import zhTw from "ql-quill/locale/zh_tw";
+
+editor.locale(enUs);
+editor.locale(zhTw);
+console.log(editor.locale()); // 当前语言名
+```
+
+自定义语言可以注册并立即切换：
+
+```js
+editor.locale("custom", {
+  确定: "OK",
+  取消: "Cancel",
+});
+```
+
+语言状态为模块级全局状态，同一页面上的实例共享当前语言。
+
+## 示例
+
+- [Demo 页面与源码](https://github.com/BugCreators/ql-quill/tree/main/demo)
+- [图片与公式编辑器资源](https://github.com/BugCreators/ql-quill/tree/main/demo/static/kityformula-plugin)
+- [更新日志](CHANGELOG.md)
+
+## 开发
+
+仓库构建工具要求 Node.js `^20.19.0` 或 `>=22.12.0`。安装依赖并运行常用校验：
+
+```bash
+npm ci
+npm run dev
+npm run typecheck
+npm run build
+npm run verify
+npm run smoke
+```
+
+`npm run dev` 默认打开 `http://localhost:8080/demo/index.html`。首次运行 smoke 测试前需要安装 Chromium：
+
+```bash
+npx playwright install chromium
+```
+
+## 许可证
+
+[MIT](LICENSE)
