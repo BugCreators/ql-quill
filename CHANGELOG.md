@@ -13,6 +13,8 @@
 
 ## Unreleased
 
+## 2.2.0 - 2026-12-12
+
 ### Added
 
 - 导出 `BlotDrag` 与 `BlotDragOptions`，宿主应用可复用 Embed 拖拽预览、落点换算和 Delta 更新逻辑，用于图片、公式等内容的拖动排序
