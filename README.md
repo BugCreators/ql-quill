@@ -164,6 +164,57 @@ const detach = formulaDrag.attach(editor.root);
 // detach();
 ```
 
+### 复用 Embed 缩放
+
+`BlotResize` 只处理四角指针事件和缩放会话，不创建浮层，也不修改 Delta。公式或其他 Embed 可以继续使用自己的悬停浮层，并在回调中决定如何保存尺寸：
+
+```js
+import { BlotResize, calculateResizeScale } from "ql-quill";
+
+const formulaResize = new BlotResize({
+  canResize: target => target.matches("span.ql-formula"),
+  onResizeStart: target => getFormulaSize(target),
+  onResize: (state, event) => {
+    const scale = calculateResizeScale(state, event);
+    if (scale !== null) updateFormulaSize(state.target, state.data * scale);
+  },
+});
+
+// 公式浮层的四角按钮位于编辑器外部时，直接启动会话
+formulaResize.start(target, direction, pointerEvent);
+
+// 组件销毁时清理指针监听
+formulaResize.finish();
+```
+
+`onResizeStart` 返回的数据会放在 `state.data` 中。`calculateResizeScale` 默认将缩放限制在 `0.2` 倍以上，也可以传入 `{ min, max }` 覆盖范围。
+
+### 复用 Embed 浮层
+
+`BlotResizeOverlay` 负责生成四角控制点、提示文本、定位和销毁清理。它可以挂载到编辑器容器或 `document.body`，通过回调把尺寸变化交给公式或其他 Embed：
+
+```js
+import { BlotResizeOverlay, calculateResizeScale } from "ql-quill";
+
+const overlay = new BlotResizeOverlay({
+  mount: document.body,
+  position: "fixed",
+  tipText: "点击编辑公式",
+  targetClass: "formula-selected",
+  onResizeStart: target => getFormulaSize(target),
+  onResize: (state, event) => {
+    const scale = calculateResizeScale(state, event);
+    if (scale !== null) updateFormulaSize(state.target, state.data * scale);
+  },
+});
+
+overlay.show(formulaElement);
+// overlay.hide();
+// overlay.destroy();
+```
+
+通过 `classNames`、`styles`、`handleTitles` 和 `showTip` 可以接入宿主已有的浮层样式和提示规则。
+
 ## 实例 API
 
 `QlQuill` 继承 Quill。未列出的成员沿用 [Quill API](https://quilljs.com/docs/api/)。

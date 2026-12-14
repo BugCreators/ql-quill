@@ -103,10 +103,14 @@ async function testDist(page, base) {
 <html><head><link rel="stylesheet" href="/dist/ql-quill.snow.css"></head>
 <body><div id="editor"></div>
 <script type="module">
-  import QlQuill from "/dist/ql-quill.es.mjs";
+  import QlQuill, { BlotResize, BlotResizeOverlay, calculateResizeScale } from "/dist/ql-quill.es.mjs";
   window.QlQuill = QlQuill;
+  window.BlotResize = BlotResize;
+  window.BlotResizeOverlay = BlotResizeOverlay;
+  window.calculateResizeScale = calculateResizeScale;
   window.__editor = new QlQuill("#editor", {
     toolbar: ["bold", "italic", "table"],
+    imageResize: true,
     limit: 50,
     value: "<p>built</p>",
   });
@@ -137,6 +141,8 @@ async function testDist(page, base) {
   await page.screenshot({ path: join(outDir, "dist.png"), fullPage: true });
 
   await testImageMimetypes(page);
+  await testImageResize(page);
+  await testBlotResize(page);
   await testDialogLayout(page);
 }
 
@@ -189,6 +195,132 @@ async function testImageMimetypes(page) {
     "未传时用默认 mimetypes",
     JSON.stringify(result.byDefault.mimetypes) === '["image/png","image/jpeg"]',
     `mimetypes=${JSON.stringify(result.byDefault.mimetypes)}`,
+  );
+}
+
+async function testImageResize(page) {
+  console.log("\n[5] 图片缩放交互");
+
+  const result = await page.evaluate(() => {
+    const editor = window.__editor;
+    editor.setContents("");
+    editor.insertImage("data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=", "", {
+      width: 100,
+      height: 50,
+    });
+    const image = editor.root.querySelector("img");
+    image.dispatchEvent(new PointerEvent("pointerover", {
+      bubbles: true,
+      pointerType: "mouse",
+    }));
+
+    const overlay = editor.container.querySelector(".ql-image-resize-overlay");
+    const handle = overlay.querySelector('[data-direction="bottom-right"]');
+    const rect = image.getBoundingClientRect();
+    handle.dispatchEvent(new PointerEvent("pointerdown", {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 12,
+      button: 0,
+      clientX: rect.right,
+      clientY: rect.bottom,
+    }));
+    document.dispatchEvent(new PointerEvent("pointermove", {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 12,
+      clientX: rect.right + 20,
+      clientY: rect.bottom + 10,
+    }));
+    document.dispatchEvent(new PointerEvent("pointerup", {
+      bubbles: true,
+      pointerId: 12,
+    }));
+
+    return {
+      overlayVisible: overlay.hidden === false,
+      width: image.getAttribute("width"),
+      height: image.getAttribute("height"),
+    };
+  });
+
+  check("悬停显示图片缩放框", result.overlayVisible);
+  check("缩放后图片宽高保持比例", result.width === "120" && result.height === "60");
+}
+
+async function testBlotResize(page) {
+  console.log("\n[6] 可复用 Embed 缩放模块");
+
+  const result = await page.evaluate(() => {
+    const target = document.createElement("span");
+    Object.assign(target.style, { display: "inline-block", width: "100px", height: "50px" });
+    document.body.appendChild(target);
+
+    let scale;
+    let ended = false;
+    const resize = new window.BlotResize({
+      onResizeStart: () => 16,
+      onResize: (state, event) => {
+        scale = window.calculateResizeScale(state, event);
+      },
+      onResizeEnd: state => {
+        ended = state.data === 16;
+      },
+    });
+    const started = resize.start(target, "bottom-right", new PointerEvent("pointerdown", {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 11,
+      button: 0,
+      clientX: 100,
+      clientY: 50,
+    }));
+
+    document.dispatchEvent(new PointerEvent("pointermove", {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 11,
+      clientX: 120,
+      clientY: 60,
+    }));
+    document.dispatchEvent(new PointerEvent("pointerup", {
+      bubbles: true,
+      pointerId: 11,
+      clientX: 120,
+      clientY: 60,
+    }));
+
+    const stateCleared = resize.state === null;
+    resize.detach();
+    target.remove();
+
+    const overlayTarget = document.createElement("span");
+    Object.assign(overlayTarget.style, {
+      display: "inline-block",
+      width: "80px",
+      height: "40px",
+    });
+    document.body.appendChild(overlayTarget);
+    const overlay = new window.BlotResizeOverlay({
+      mount: document.body,
+      position: "fixed",
+      tipText: "编辑",
+    });
+    overlay.show(overlayTarget);
+    const overlayShown = !overlay.element.hidden;
+    const handleCount = overlay.element.querySelectorAll("button").length;
+    overlay.destroy();
+    overlayTarget.remove();
+
+    return { started, scale, ended, stateCleared, overlayShown, handleCount };
+  });
+
+  check("构建产物导出 BlotResize 和缩放计算器", result.started);
+  check("缩放计算按比例变化", Math.abs(result.scale - 1.2) < 0.001, "scale=" + result.scale);
+  check("结束回调携带会话数据并清除状态", result.ended && result.stateCleared);
+  check(
+    "构建产物导出并生成四角浮层",
+    result.overlayShown && result.handleCount === 4,
   );
 }
 

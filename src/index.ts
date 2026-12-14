@@ -32,6 +32,19 @@ export { default as Quill } from "quill";
 export { default as QlQuill } from "./quill";
 export { BlotDrag } from "./modules/blotDrag";
 export type { BlotDragOptions } from "./modules/blotDrag";
+export { BlotResize, calculateResizeScale } from "./modules/blotResize";
+export type {
+  BlotResizeOptions,
+  BlotResizeState,
+  ResizeDirection,
+  ResizeScaleOptions,
+} from "./modules/blotResize";
+export { BlotResizeOverlay } from "./modules/blotResizeOverlay";
+export type {
+  BlotResizeOverlayClassNames,
+  BlotResizeOverlayOptions,
+  BlotResizeOverlayStyles,
+} from "./modules/blotResizeOverlay";
 export * from "./types";
 
 export default QlQuill;
