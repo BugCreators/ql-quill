@@ -96,7 +96,6 @@ export class BlotResizeOverlay<T = unknown> {
     this.overlay.hidden = true;
     assignStyles(this.overlay, {
       position: options.position === "fixed" ? "fixed" : "absolute",
-      display: "block",
       boxSizing: "border-box",
       pointerEvents: "none",
       ...(options.styles?.overlay || {}),

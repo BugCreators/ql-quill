@@ -309,10 +309,21 @@ async function testBlotResize(page) {
     overlay.show(overlayTarget);
     const overlayShown = !overlay.element.hidden;
     const handleCount = overlay.element.querySelectorAll("button").length;
+    overlay.hide();
+    const overlayHidden =
+      overlay.element.hidden && getComputedStyle(overlay.element).display === "none";
     overlay.destroy();
     overlayTarget.remove();
 
-    return { started, scale, ended, stateCleared, overlayShown, handleCount };
+    return {
+      started,
+      scale,
+      ended,
+      stateCleared,
+      overlayShown,
+      overlayHidden,
+      handleCount,
+    };
   });
 
   check("构建产物导出 BlotResize 和缩放计算器", result.started);
@@ -322,6 +333,7 @@ async function testBlotResize(page) {
     "构建产物导出并生成四角浮层",
     result.overlayShown && result.handleCount === 4,
   );
+  check("隐藏浮层时视觉上确实消失", result.overlayHidden);
 }
 
 /**
