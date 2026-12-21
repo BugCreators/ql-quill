@@ -17,7 +17,7 @@ class Formula extends Module {
     this.options = options;
     this.iframe = this.createIframe();
 
-    quill.getModule("toolbar").addHandler("formula", this.openFormulaDialog);
+    quill.getModule("toolbar")?.addHandler("formula", this.openFormulaDialog);
   }
 
   createIframe() {
@@ -65,16 +65,25 @@ class Formula extends Module {
 
           const uploader = this.quill.getModule("uploader");
 
-          const url = await uploader.uploadImage(data.img);
+          const { url, attributes } = await uploader.uploadImageWithAttributes(
+            data.img,
+          );
 
           close();
           if (isImage) {
+            Object.entries(attributes ?? {}).forEach(([name, value]) => {
+              if (value === null || value === undefined) {
+                img.removeAttribute(name);
+              } else {
+                img.setAttribute(name, String(value));
+              }
+            });
             img.setAttribute("src", url);
             if (sLatex) img.dataset.latex = sLatex;
             return;
           }
 
-          this.quill.insertImage(url, sLatex);
+          this.quill.insertImage(url, sLatex, { ...attributes, src: url });
         });
       },
     });

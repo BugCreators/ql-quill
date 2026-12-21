@@ -56,8 +56,17 @@ export class Clipboard extends BaseClipboard {
       if (!image) return;
 
       uploader
-        .uploadImage(image.base64)
-        .then(url => el.setAttribute("src", url))
+        .uploadImageWithAttributes(image.base64)
+        .then(({ url, attributes }) => {
+          Object.entries(attributes ?? {}).forEach(([name, value]) => {
+            if (value === null || value === undefined) {
+              el.removeAttribute(name);
+            } else {
+              el.setAttribute(name, String(value));
+            }
+          });
+          el.setAttribute("src", url);
+        })
         .catch(() => el.remove());
     });
   }

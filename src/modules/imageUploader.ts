@@ -10,9 +10,15 @@ import Emitter from "quill/core/emitter";
 
 const DEFAULT_MIMETYPES = ["image/png", "image/jpeg"];
 
+interface ImageUploadResult {
+  url: string;
+  attributes?: Record<string, any>;
+}
+
 export default class ImageUploader extends Uploader {
   declare options: ImageObjOptions & typeof Uploader.DEFAULTS;
   declare quill: QlQuill;
+  private placeholderSequence = 0;
 
   static insertImage(
     this: QlQuill,
@@ -38,7 +44,7 @@ export default class ImageUploader extends Uploader {
 
       setTimeout(() => {
         const toolbar = this.quill.getModule("toolbar");
-        toolbar.addHandler("image", options);
+        toolbar?.addHandler("image", options);
       });
       return;
     }
@@ -58,21 +64,24 @@ export default class ImageUploader extends Uploader {
         const { src, width, height } = node as HTMLImageElement;
 
         if (isBase64(src) || isBlobUrl(src)) {
-          const alt = "loading-" + Date.now();
+          const alt = this.createPlaceholderAlt();
 
-          this.uploadImage(src)
-            .then(url => {
-              if (src === url) return;
-
-              const image = this.quill.root.querySelector(`[alt=${alt}]`);
+          this.uploadImageWithAttributes(src)
+            .then(({ url, attributes }) => {
+              const image = Array.from(
+                this.quill.root.querySelectorAll<HTMLImageElement>("img[alt]"),
+              ).find(image => image.getAttribute("alt") === alt);
 
               if (image) {
+                this.applyAttributes(image, attributes);
                 image.setAttribute("src", url);
                 image.removeAttribute("alt");
               }
             })
             .catch(() => {
-              const image = this.quill.root.querySelector(`[alt=${alt}]`);
+              const image = Array.from(
+                this.quill.root.querySelectorAll<HTMLImageElement>("img[alt]"),
+              ).find(image => image.getAttribute("alt") === alt);
 
               image?.parentNode?.removeChild(image);
             });
@@ -93,7 +102,15 @@ export default class ImageUploader extends Uploader {
   }
 
   async uploadImage(file: string | File): Promise<string> {
-    if (typeof this.options === "function") return "";
+    const result = await this.uploadImageWithAttributes(file);
+
+    return result.url;
+  }
+
+  async uploadImageWithAttributes(
+    file: string | File,
+  ): Promise<ImageUploadResult> {
+    if (typeof this.options === "function") return { url: "" };
 
     const { action } = this.options as ImageObjOptions;
 
@@ -105,8 +122,12 @@ export default class ImageUploader extends Uploader {
         ? dataURLtoFile(file)
         : file;
 
-      return new Promise<string>((resolve, reject) => {
-        action(target, resolve, reject);
+      return new Promise<ImageUploadResult>((resolve, reject) => {
+        action(
+          target,
+          (url, attributes) => resolve({ url, attributes }),
+          reject,
+        );
       });
     }
 
@@ -114,14 +135,35 @@ export default class ImageUploader extends Uploader {
     if (isBase64(file)) {
       ImageUploader.insertImage.call(this.quill, file, {});
 
-      return file;
+      return { url: file };
     }
 
-    return new Promise<string>((resolve, reject) => {
+    return new Promise<ImageUploadResult>((resolve, reject) => {
       const fr = new FileReader();
-      fr.onload = () => resolve(fr.result as string);
+      fr.onload = () => resolve({ url: fr.result as string });
       fr.onerror = () => reject(fr.error);
       fr.readAsDataURL(file as File);
+    });
+  }
+
+  private createPlaceholderAlt() {
+    this.placeholderSequence += 1;
+
+    return `loading-${this.placeholderSequence}`;
+  }
+
+  private applyAttributes(
+    image: HTMLImageElement,
+    attributes?: Record<string, any>,
+  ) {
+    if (!attributes) return;
+
+    Object.entries(attributes).forEach(([name, value]) => {
+      if (value === null || value === undefined) {
+        image.removeAttribute(name);
+      } else {
+        image.setAttribute(name, String(value));
+      }
     });
   }
 }
@@ -140,9 +182,17 @@ ImageUploader.DEFAULTS = {
   ) {
     const uploader = this as unknown as ImageUploader;
 
-    Promise.all(files.map(file => uploader.uploadImage(file))).then(images => {
+    Promise.all(
+      files.map(file => uploader.uploadImageWithAttributes(file)),
+    ).then(images => {
       const update = images.reduce(
-        (delta: Delta, image: string) => delta.insert({ image }),
+        (delta: Delta, image) =>
+          delta.insert({
+            image: {
+              ...image.attributes,
+              src: image.url,
+            },
+          }),
         new Delta().retain(range.index).delete(range.length),
       );
 
