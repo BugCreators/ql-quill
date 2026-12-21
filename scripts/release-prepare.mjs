@@ -8,6 +8,7 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { collectDraft } from "./changelog-draft.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const BUMP_TYPES = ["patch", "minor", "major"];
@@ -45,7 +46,7 @@ const next =
       : [major, minor, patch + 1];
 const version = next.join(".");
 
-// Unreleased 段落为空说明这版没写变更，直接失败比发出一个空条目好
+// Unreleased 为空时，从最新 Git tag 之后的提交标题生成待审阅的分类草稿。
 const lines = readFileSync(changelogPath, "utf8").split("\n");
 const start = lines.findIndex((line) => UNRELEASED.test(line));
 if (start === -1) fail("CHANGELOG.md 里找不到 `## Unreleased` 段落");
@@ -53,8 +54,21 @@ if (start === -1) fail("CHANGELOG.md 里找不到 `## Unreleased` 段落");
 let end = start + 1;
 while (end < lines.length && !ANY_HEADING.test(lines[end])) end += 1;
 
-const body = lines.slice(start + 1, end).join("\n").trim();
-if (!body) fail("`## Unreleased` 段落是空的，没有可发布的内容");
+let body = lines.slice(start + 1, end).join("\n").trim();
+let generatedDraft = false;
+let skippedCommits = [];
+let draftCommitCount = 0;
+if (!body) {
+  const draft = collectDraft();
+  if (!draft.lines.length) {
+    fail("`## Unreleased` 段落为空，且最新 Git tag 之后没有可归类的面向用户变更");
+  }
+
+  body = draft.lines.join("\n");
+  generatedDraft = true;
+  skippedCommits = draft.skipped;
+  draftCommitCount = draft.commits.length;
+}
 
 const unknown = [...body.matchAll(/^###\s+(.+)$/gm)]
   .map((match) => match[1].trim())
@@ -83,9 +97,26 @@ const nextChangelog = [
 
 if (dryRun) {
   console.log(`[release-prepare] ${current} → ${version}（dry-run，未写入）`);
-  console.log("--- CHANGELOG.md 头部预览 ---");
-  console.log(nextChangelog.split("\n").slice(0, 8).join("\n"));
+  if (generatedDraft) {
+    const entryCount = body.split("\n").filter((line) => line.startsWith("- ")).length;
+    console.log(`从 ${draftCommitCount} 条提交生成 ${entryCount} 条草稿，跳过 ${skippedCommits.length} 条内部或无法分类的提交。`);
+    console.log("`Unreleased` 为空，将使用提交消息生成以下草稿：");
+    skippedCommits.forEach(({ hash, subject }) => {
+      console.log(`跳过 ${hash.slice(0, 7)} ${subject}`);
+    });
+  }
+  console.log("--- CHANGELOG.md 版本条目预览 ---");
+  console.log([
+    `## ${version} - ${date}`,
+    "",
+    body,
+  ].join("\n"));
   process.exit(0);
+}
+
+if (generatedDraft) {
+  const entryCount = body.split("\n").filter((line) => line.startsWith("- ")).length;
+  console.log(`[release-prepare] 从 ${draftCommitCount} 条提交生成 ${entryCount} 条 changelog 草稿，跳过 ${skippedCommits.length} 条。`);
 }
 
 writeFileSync(pkgPath, `${JSON.stringify({ ...pkg, version }, null, 2)}\n`);

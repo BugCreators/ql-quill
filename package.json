@@ -33,6 +33,7 @@
     "smoke": "node scripts/smoke-test.mjs --dist",
     "check:syntax": "node --experimental-vm-modules scripts/check-artifact-syntax.mjs",
     "verify": "node scripts/verify-package.mjs",
+    "changelog:draft": "node scripts/changelog-draft.mjs",
     "release:prepare": "node scripts/release-prepare.mjs",
     "prepublishOnly": "npm run typecheck && npm run build && npm run verify"
   },

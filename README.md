@@ -290,6 +290,7 @@ npm run typecheck
 npm run build
 npm run verify
 npm run smoke
+npm run changelog:draft
 ```
 
 `npm run dev` 默认打开 `http://localhost:8080/demo/index.html`。首次运行 smoke 测试前需要安装 Chromium：
@@ -297,6 +298,8 @@ npm run smoke
 ```bash
 npx playwright install chromium
 ```
+
+`npm run changelog:draft` 会按最近 Git tag 之后的提交标题预览 `CHANGELOG.md` 草稿，默认不写文件。审阅预览后可加 `-- --write` 写入空的 `Unreleased` 段落，也可用 `-- --since <tag-or-ref>` 指定提交范围。纯测试、文档、构建等提交会跳过。`npm run release:prepare -- patch --dry-run` 遇到空的 `Unreleased` 时，会展示自动生成的版本条目预览；正式执行会将该草稿固化到新版本条目中。`## Unreleased` 仍作为发布准备流程的草稿落点和兼容锚点保留。
 
 ## 许可证
 
