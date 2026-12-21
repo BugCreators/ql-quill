@@ -7,7 +7,7 @@ import type WordCount from "../modules/wordCount";
 /** expandConfig 只需要 theme / getModule 两个能力，不必依赖 QlQuill 类本身 */
 interface ExpandContext {
   theme: { addModule(name: string): unknown };
-  getModule(name: "toolbar"): Toolbar;
+  getModule(name: "toolbar"): Toolbar | undefined;
 }
 
 /**
@@ -30,8 +30,7 @@ export function applyModuleConfig(
   };
   quill.theme.addModule("imageInteraction");
 
-  const toolbar = quill.getModule("toolbar");
-  const container = toolbar.container;
+  const container = quill.getModule("toolbar")?.container;
 
   if (container?.querySelector(".ql-table")) {
     options.modules.table = false;

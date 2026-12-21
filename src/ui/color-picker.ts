@@ -91,7 +91,7 @@ class ColorPicker extends Tooltip {
     super(quill, boundsContainer);
 
     const toolbar = quill.getModule("toolbar");
-    toolbar.addHandler("color", () => {
+    toolbar?.addHandler("color", () => {
       const formats = quill.getFormat(quill.selection.savedRange.index);
 
       this.edit(formats.color as string);
@@ -236,7 +236,7 @@ class ColorPicker extends Tooltip {
 
     const colorButton = this.quill
       .getModule("toolbar")
-      .container?.querySelector(".ql-color");
+      ?.container?.querySelector(".ql-color");
 
     const listener: EventListener = e => {
       if (!document.body.contains(this.quill.root)) {
@@ -265,7 +265,7 @@ class ColorPicker extends Tooltip {
   position() {
     const control = this.quill
       .getModule("toolbar")
-      .container?.querySelector(".ql-color") as HTMLElement | null;
+      ?.container?.querySelector(".ql-color") as HTMLElement | null | undefined;
 
     if (!control?.parentElement) return 0;
 

@@ -29,7 +29,7 @@ class Table extends QuillBetterTable {
   constructor(quill: QlQuill, options: string) {
     super(quill, options);
 
-    quill.getModule("toolbar").addHandler("table", this.insert);
+    quill.getModule("toolbar")?.addHandler("table", this.insert);
   }
 
   insert = () => {

@@ -50,8 +50,8 @@ class Question extends Module {
 
     const toolbar = quill.getModule("toolbar");
 
-    toolbar.addHandler("question", () => this.insert("question"));
-    toolbar.addHandler("option", () => this.insert("option"));
+    toolbar?.addHandler("question", () => this.insert("question"));
+    toolbar?.addHandler("option", () => this.insert("option"));
   }
 
   insert(type: SubjectType) {

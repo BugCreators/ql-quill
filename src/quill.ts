@@ -39,7 +39,7 @@ Quill.register("modules/imageInteraction", ImageInteraction);
 
 interface QlQuill {
   getModule(name: "dialog"): Dialog;
-  getModule(name: "toolbar"): Toolbar;
+  getModule(name: "toolbar"): Toolbar | undefined;
   getModule(name: "wordCount"): WordCount;
   getModule(name: "locale"): Locale;
   getModule(name: "uploader"): ImageUploader;
@@ -130,8 +130,8 @@ class QlQuill extends Quill {
 
     this.container.addEventListener("focusin", syncFocusState);
     this.container.addEventListener("focusout", syncFocusState);
-    toolbar.container?.addEventListener("focusin", syncFocusState);
-    toolbar.container?.addEventListener("focusout", syncFocusState);
+    toolbar?.container?.addEventListener("focusin", syncFocusState);
+    toolbar?.container?.addEventListener("focusout", syncFocusState);
   }
 
   registerCompositionListener() {
@@ -150,6 +150,12 @@ class QlQuill extends Quill {
 
     if (isBlank) {
       this.root.classList.add("ql-blank");
+    }
+
+    const wordCount = this.getModule("wordCount");
+    if (wordCount) {
+      // 等待最后一次输入事件后再复查字数限制。
+      wordCount.checkLimit();
     }
   };
 
@@ -175,7 +181,7 @@ class QlQuill extends Quill {
     const toolbar = this.getModule("toolbar");
 
     this.container.classList.toggle("on-focus", nextFocused);
-    toolbar.container?.classList.toggle("on-focus", nextFocused);
+    toolbar?.container?.classList.toggle("on-focus", nextFocused);
 
     if (nextFocused) {
       this.qlOptions.onFocus?.();
@@ -192,7 +198,7 @@ class QlQuill extends Quill {
 
     return (
       this.container.contains(activeElement) ||
-      !!toolbar.container?.contains(activeElement)
+      !!toolbar?.container?.contains(activeElement)
     );
   }
 
