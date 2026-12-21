@@ -93,6 +93,12 @@ async function testDemo(page, base) {
   await page.getByRole("button", { name: "切换繁体" }).click();
   check("语言切换未抛错", true);
 
+  await page.evaluate(async () => {
+    window.QlQuill = (await import("/src/index.ts")).default;
+  });
+  await testLimitAndToolbar(page);
+  await testImageUploadAttributes(page);
+
   await page.screenshot({ path: join(outDir, "demo.png"), fullPage: true });
 }
 
@@ -138,12 +144,216 @@ async function testDist(page, base) {
   const html2 = await page.evaluate(() => window.__editor.getHTML());
   check("getHTML 可用", typeof html2 === "string" && html2.length > 0);
 
+  await testLimitAndToolbar(page);
+  await testImageUploadAttributes(page);
+
   await page.screenshot({ path: join(outDir, "dist.png"), fullPage: true });
 
   await testImageMimetypes(page);
   await testImageResize(page);
   await testBlotResize(page);
   await testDialogLayout(page);
+}
+
+async function testImageUploadAttributes(page) {
+  console.log("\n[4] 图片上传属性与并发占位符");
+
+  const result = await page.evaluate(async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const resolvers = [];
+    const editor = new window.QlQuill(host, {
+      modules: { toolbar: false },
+      image: {
+        base64AutoUpload: true,
+        action: (_file, resolve) => resolvers.push(resolve),
+      },
+    });
+
+    const source = "data:image/png;base64,AA==";
+    editor.clipboard.dangerouslyPasteHTML(
+      `<p><img src="${source}"></p><p><img src="${source}"></p>`,
+    );
+    await new Promise(resolve => setTimeout(resolve, 10));
+
+    const placeholders = [...editor.root.querySelectorAll("img[alt^='loading-']")];
+    const uniquePlaceholders = new Set(placeholders.map(image => image.alt)).size === 2;
+    const resolverCount = resolvers.length;
+
+    if (resolvers.length === 2) {
+      resolvers[1]("uploaded-second.png", { "data-upload": "second" });
+      resolvers[0]("uploaded-first.png", { "data-upload": "first" });
+    }
+    await new Promise(resolve => setTimeout(resolve, 30));
+
+    const pastedImages = [...editor.root.querySelectorAll("img")]
+      .filter(image => image.getAttribute("src")?.startsWith("uploaded-"))
+      .map(image => ({ src: image.getAttribute("src"), upload: image.dataset.upload }));
+
+    const uploader = editor.getModule("uploader");
+    uploader.options.handler.call(
+      uploader,
+      { index: editor.getLength() - 1, length: 0 },
+      [new File(["image"], "third.png", { type: "image/png" })],
+    );
+    await new Promise(resolve => setTimeout(resolve, 10));
+    const fileResolver = resolvers[2];
+    fileResolver?.("uploaded-file.png", { "data-upload": "file" });
+    await new Promise(resolve => setTimeout(resolve, 30));
+
+    const fileImage = [...editor.root.querySelectorAll("img")]
+      .find(image => image.getAttribute("src") === "uploaded-file.png");
+
+    host.remove();
+    return {
+      uniquePlaceholders,
+      resolverCount,
+      pastedImages,
+      fileUploadAttributes: fileImage?.dataset.upload,
+    };
+  });
+
+  check("并发粘贴图片占位符各自唯一", result.uniquePlaceholders && result.resolverCount === 2, `resolvers=${result.resolverCount}`);
+  check(
+    "反序完成的上传仍替换各自图片并传递附加属性",
+    result.pastedImages.length === 2 &&
+      result.pastedImages[0].src === "uploaded-first.png" &&
+      result.pastedImages[0].upload === "first" &&
+      result.pastedImages[1].src === "uploaded-second.png" &&
+      result.pastedImages[1].upload === "second",
+    JSON.stringify(result.pastedImages),
+  );
+  check("普通文件上传也传递附加属性", result.fileUploadAttributes === "file", result.fileUploadAttributes);
+}
+
+async function testLimitAndToolbar(page) {
+  console.log("\n[3] 字数限制与无工具栏初始化");
+
+  const result = await page.evaluate(async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+
+    let editor;
+    let initialized = false;
+    let changedValue = "";
+    try {
+      editor = new window.QlQuill(host, {
+        modules: { toolbar: false },
+        limit: 7,
+        value: "abcdef",
+        onChange: value => { changedValue = value; },
+      });
+      initialized = true;
+    } catch (error) {
+      host.remove();
+      return { initialized, error: String(error) };
+    }
+
+    const toolbarDisabled = editor.getModule("toolbar") === undefined;
+    changedValue = "";
+    const Delta = window.QlQuill.import("delta");
+    editor.updateContents(new Delta().retain(2).insert("XYZ"));
+    const afterMiddleInsert = editor.getText().slice(0, -1);
+    const onChangeAfterTrim = changedValue.includes("abXcdef");
+
+    const replacementHost = document.createElement("div");
+    document.body.appendChild(replacementHost);
+    const replacementEditor = new window.QlQuill(replacementHost, {
+      modules: { toolbar: false },
+      limit: 6,
+      value: "abcdef",
+    });
+    replacementEditor.updateContents(
+      new Delta().retain(2).delete(2).insert("WXYZ"),
+    );
+    const afterReplacement = replacementEditor.getText().slice(0, -1);
+    replacementHost.remove();
+
+    // Emulate Quill's protected composition phase, then commit a final over-limit value.
+    editor.selection.composing = true;
+    editor.setContents("abcdefghij");
+    const compositionWasOverLimit = editor.getLength() - 1 > 6;
+    editor.selection.composing = false;
+    editor.root.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+    await new Promise(resolve => setTimeout(resolve, 40));
+
+    const afterComposition = editor.getText().slice(0, -1);
+    host.remove();
+
+    return {
+      initialized,
+      toolbarDisabled,
+      afterMiddleInsert,
+      onChangeAfterTrim,
+      afterReplacement,
+      compositionWasOverLimit,
+      afterComposition,
+    };
+  });
+
+  check("modules.toolbar=false 时编辑器可初始化", result.initialized, result.error || "");
+  check("关闭工具栏时未创建 toolbar 模块", result.toolbarDisabled);
+  check("中间插入超限后裁掉本次输入尾部并保留后文", result.afterMiddleInsert === "abXcdef", result.afterMiddleInsert);
+  check("截断后 onChange 收到修正后的内容", result.onChangeAfterTrim);
+  check("替换超限后裁掉本次替换尾部并保留选区后文", result.afterReplacement === "abWXef", result.afterReplacement);
+  check("输入法合成结束后裁掉本次输入超出部分", result.compositionWasOverLimit && result.afterComposition === "abcdefg", result.afterComposition);
+
+  await page.evaluate(() => {
+    const host = document.createElement("div");
+    host.className = "limit-cursor-test";
+    document.body.appendChild(host);
+    window.__limitCursorEditor = new window.QlQuill(host, {
+      modules: { toolbar: false },
+      limit: 7,
+      value: "abcdef",
+    });
+  });
+  await page.locator(".limit-cursor-test .ql-editor").evaluate(element => element.focus());
+  await page.evaluate(() => window.__limitCursorEditor.setSelection(2));
+  const cursorSteps = [];
+  for (const char of "XYZ") {
+    await page.keyboard.type(char);
+    await page.waitForTimeout(30);
+    cursorSteps.push(await page.evaluate(() => ({
+      text: window.__limitCursorEditor.getText().slice(0, -1),
+      selection: window.__limitCursorEditor.getSelection()?.index,
+    })));
+  }
+  const slowCursorResult = cursorSteps[cursorSteps.length - 1];
+  await page.evaluate(() => {
+    const host = document.createElement("div");
+    host.className = "limit-cursor-fast-test";
+    document.body.appendChild(host);
+    window.__limitCursorFastEditor = new window.QlQuill(host, {
+      modules: { toolbar: false },
+      limit: 7,
+      value: "abcdef",
+    });
+  });
+  await page.locator(".limit-cursor-fast-test .ql-editor").evaluate(element => element.focus());
+  await page.evaluate(() => window.__limitCursorFastEditor.setSelection(2));
+  await page.keyboard.type("XYZ");
+  await page.waitForTimeout(40);
+  const cursorResult = await page.evaluate(() => {
+    const editor = window.__limitCursorFastEditor;
+    const result = {
+      text: editor.getText().slice(0, -1),
+      selection: editor.getSelection()?.index,
+    };
+    editor.container.remove();
+    window.__limitCursorEditor.container.remove();
+    return result;
+  });
+  check(
+    "逐字输入超限时光标停在已接受文字之后",
+    slowCursorResult.text === "abXcdef" && slowCursorResult.selection === 3,
+    `${slowCursorResult.text}, selection=${slowCursorResult.selection}`,
+  );
+  check(
+    "连续输入超限时光标停在已接受文字之后",
+    cursorResult.text === "abXcdef" && cursorResult.selection === 3,
+    `${cursorResult.text}, selection=${cursorResult.selection}`,
+  );
 }
 
 /**
